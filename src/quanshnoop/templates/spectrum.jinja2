@@ -1,0 +1,115 @@
+{% extends "base.jinja2" %}
+
+{% block title %}Spectrum Analyzer - Quanshnoop{% endblock %}
+
+{% block head %}
+{# Bokeh JS/CSS is injected automatically by server_document when bokeh_script is available #}
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Spectrum Analyzer</h1>
+    <p>Real-time spectrum visualization from {{ start_mhz }} MHz to {{ end_mhz }} MHz</p>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Radio Status</h2>
+        {% if radio_connected %}
+        <span class="status status-connected">
+            <span class="status-indicator"></span>
+            Connected
+        </span>
+        {% else %}
+        <span class="status status-disconnected">
+            <span class="status-indicator"></span>
+            Disconnected
+        </span>
+        {% endif %}
+    </div>
+
+    {% if not radio_connected %}
+    <div class="error-message">
+        <h3>Radio Not Connected</h3>
+        <p>Unable to connect to UV-K5 radio at {{ radio_port }}.</p>
+        <p>Please check that:</p>
+        <ul style="text-align: left; display: inline-block; margin-top: 0.5rem;">
+            <li>The radio is powered on</li>
+            <li>The USB programming cable is connected</li>
+            <li>The correct serial port is configured</li>
+            <li>quansheng-dock-fw firmware is installed on the radio</li>
+        </ul>
+    </div>
+    {% elif bokeh_script %}
+    <div class="spectrum-container" id="spectrum-embed">
+        {# Bokeh's server_document output is safe HTML - contains <script> tags #}
+        {{ bokeh_script | safe }}
+    </div>
+    {% else %}
+    <div class="error-message">
+        <h3>Bokeh Server Not Running</h3>
+        <p>The Bokeh server is not available at {{ bokeh_server_url }}.</p>
+        <p>Start the Bokeh server to enable real-time spectrum display:</p>
+        <code style="display: block; background: var(--bg-primary); padding: 0.5rem; margin: 1rem 0; border-radius: 4px;">
+            python -m quanshnoop.bokeh_server --port 5006 --radio {{ radio_port }}
+        </code>
+        <p>Then refresh this page.</p>
+    </div>
+    {% endif %}
+</div>
+
+<div class="grid grid-3">
+    <div class="card">
+        <div class="card-header">
+            <h2>Instructions</h2>
+        </div>
+        <div style="color: var(--text-secondary); font-size: 0.9rem;">
+            <p><strong>1.</strong> Ensure the Bokeh server is running</p>
+            <p><strong>2.</strong> Click "Start Scan" in the chart above</p>
+            <p><strong>3.</strong> Adjust frequency range as needed</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>Quick Presets</h2>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            <button class="btn" onclick="loadPreset(88, 108, 25)">FM Broadcast (88-108 MHz)</button>
+            <button class="btn" onclick="loadPreset(144, 148, 12.5)">2m Ham (144-148 MHz)</button>
+            <button class="btn" onclick="loadPreset(430, 440, 12.5)">70cm Ham (430-440 MHz)</button>
+            <button class="btn" onclick="loadPreset(462, 467, 12.5)">FRS/GMRS (462-467 MHz)</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>Server Status</h2>
+        </div>
+        <dl style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+            <dt style="color: var(--text-secondary);">Bokeh Server:</dt>
+            <dd id="bokeh-status">{% if bokeh_script %}<span style="color: #00ff88;">Connected</span>{% else %}<span style="color: #ff4444;">Not Running</span>{% endif %}</dd>
+            <dt style="color: var(--text-secondary);">WebSocket:</dt>
+            <dd id="ws-status">{% if bokeh_script %}Active{% else %}--{% endif %}</dd>
+        </dl>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function loadPreset(startMhz, endMhz, stepKhz) {
+        // Reload with new parameters
+        window.location.href = '/spectrum?start=' + startMhz + '&end=' + endMhz + '&step=' + stepKhz;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('Spectrum analyzer loaded');
+        {% if bokeh_script %}
+        console.log('Bokeh embedded via server_document');
+        {% else %}
+        console.log('Bokeh server not available');
+        {% endif %}
+    });
+</script>
+{% endblock %}

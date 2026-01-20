@@ -1,0 +1,201 @@
+{% extends "base.jinja2" %}
+
+{% block title %}Survey History - Quanshnoop{% endblock %}
+
+{% block head %}
+{% if bokeh_script %}
+{{ bokeh_script | safe }}
+{% endif %}
+<style>
+.sortable {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+.sortable:hover {
+    background-color: var(--bg-tertiary, #333);
+}
+.sort-indicator {
+    margin-left: 0.25rem;
+    opacity: 0.5;
+}
+.sort-indicator.active {
+    opacity: 1;
+}
+</style>
+{% endblock %}
+
+{# Macro to build URL with current filters and sort params #}
+{% macro build_url(page=current_page, sort=sort_by, order=sort_order) %}
+{%- set params = [] -%}
+{%- if page != 1 %}{% set _ = params.append('page=' ~ page) %}{% endif -%}
+{%- if filter_freq_min %}{% set _ = params.append('freq_min=' ~ filter_freq_min) %}{% endif -%}
+{%- if filter_freq_max %}{% set _ = params.append('freq_max=' ~ filter_freq_max) %}{% endif -%}
+{%- if filter_signal_min %}{% set _ = params.append('signal_min=' ~ filter_signal_min) %}{% endif -%}
+{%- if filter_date_from %}{% set _ = params.append('date_from=' ~ filter_date_from) %}{% endif -%}
+{%- if filter_date_to %}{% set _ = params.append('date_to=' ~ filter_date_to) %}{% endif -%}
+{%- if filter_session_id %}{% set _ = params.append('session_id=' ~ filter_session_id) %}{% endif -%}
+{%- if sort != 'last_seen' or order != 'desc' %}{% set _ = params.append('sort_by=' ~ sort) %}{% set _ = params.append('sort_order=' ~ order) %}{% endif -%}
+/history{% if params %}?{{ params | join('&') }}{% endif %}
+{%- endmacro %}
+
+{# Macro for sortable column header #}
+{% macro sort_header(column, label) %}
+{%- set is_active = (sort_by == column) -%}
+{%- set new_order = 'asc' if (is_active and sort_order == 'desc') else 'desc' -%}
+<th class="sortable" onclick="window.location.href='{{ build_url(page=1, sort=column, order=new_order) }}'">
+    {{ label }}
+    <span class="sort-indicator {% if is_active %}active{% endif %}">
+        {%- if is_active -%}
+            {{ '&#9650;' if sort_order == 'asc' else '&#9660;' }}
+        {%- else -%}
+            &#9660;
+        {%- endif -%}
+    </span>
+</th>
+{%- endmacro %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Survey History</h1>
+    <p>Browse detected signals from survey scans</p>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Filters</h2>
+    </div>
+    <div class="spectrum-controls">
+        <div class="control-group">
+            <label for="freq-min">Min Frequency (MHz)</label>
+            <input type="number" id="freq-min" value="{{ filter_freq_min or '' }}" step="0.1" min="18" max="1300" placeholder="Any">
+        </div>
+        <div class="control-group">
+            <label for="freq-max">Max Frequency (MHz)</label>
+            <input type="number" id="freq-max" value="{{ filter_freq_max or '' }}" step="0.1" min="18" max="1300" placeholder="Any">
+        </div>
+        <div class="control-group">
+            <label for="signal-min">Min Peak RSSI (dBm)</label>
+            <input type="number" id="signal-min" value="{{ filter_signal_min or '' }}" step="1" min="-160" max="-30" placeholder="Any">
+        </div>
+        <div class="control-group">
+            <label for="date-from">From Date</label>
+            <input type="date" id="date-from" value="{{ filter_date_from or '' }}">
+        </div>
+        <div class="control-group">
+            <label for="date-to">To Date</label>
+            <input type="date" id="date-to" value="{{ filter_date_to or '' }}">
+        </div>
+        <div class="control-group">
+            <label for="session-id">Survey Session</label>
+            <select id="session-id">
+                <option value="">All Sessions</option>
+                {% for session in sessions %}
+                <option value="{{ session }}" {% if filter_session_id == session %}selected{% endif %}>{{ session }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="control-group" style="justify-content: flex-end;">
+            <label>&nbsp;</label>
+            <button class="btn" id="apply-filters">Apply Filters</button>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Survey Signals</h2>
+        <span style="color: var(--text-secondary);">{{ total_records }} signals</span>
+    </div>
+
+    {% if bokeh_div %}
+    {{ bokeh_div | safe }}
+    {% elif signals %}
+    <table class="activity-table">
+        <thead>
+            <tr>
+                {{ sort_header('last_seen', 'Last Seen') }}
+                {{ sort_header('frequency', 'Frequency') }}
+                {{ sort_header('peak_rssi', 'Peak RSSI') }}
+                {{ sort_header('hits', 'Hits') }}
+                {{ sort_header('snr', 'SNR') }}
+                {{ sort_header('session', 'Session') }}
+            </tr>
+        </thead>
+        <tbody>
+            {% for signal in signals %}
+            <tr>
+                <td>{{ signal.last_seen.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                <td class="frequency">{{ "%.4f"|format(signal.frequency_bucket_hz / 1000000) }} MHz</td>
+                <td class="signal-strength {% if signal.peak_rssi_dbm >= -90 %}signal-strong{% elif signal.peak_rssi_dbm >= -110 %}signal-medium{% else %}signal-weak{% endif %}">
+                    {{ "%.1f"|format(signal.peak_rssi_dbm) }} dBm
+                </td>
+                <td>{{ signal.hit_count }}</td>
+                <td>{{ "%.1f"|format(signal.snr_db) }} dB</td>
+                <td><code>{{ signal.survey_session_id or '-' }}</code></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if total_pages > 1 %}
+    <div style="display: flex; justify-content: center; gap: 0.5rem; margin-top: 1rem;">
+        {% if current_page > 1 %}
+        <a href="{{ build_url(page=current_page - 1) }}" class="btn">Previous</a>
+        {% endif %}
+        <span style="padding: 0.5rem 1rem; color: var(--text-secondary);">
+            Page {{ current_page }} of {{ total_pages }}
+        </span>
+        {% if current_page < total_pages %}
+        <a href="{{ build_url(page=current_page + 1) }}" class="btn">Next</a>
+        {% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <p style="text-align: center; padding: 2rem; color: var(--text-secondary);">
+        No survey signals found. Run a survey scan to detect signals.
+    </p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('apply-filters').addEventListener('click', function() {
+    var params = new URLSearchParams();
+
+    var freqMin = document.getElementById('freq-min').value;
+    var freqMax = document.getElementById('freq-max').value;
+    var signalMin = document.getElementById('signal-min').value;
+    var dateFrom = document.getElementById('date-from').value;
+    var dateTo = document.getElementById('date-to').value;
+    var sessionId = document.getElementById('session-id').value;
+
+    if (freqMin) params.append('freq_min', freqMin);
+    if (freqMax) params.append('freq_max', freqMax);
+    if (signalMin) params.append('signal_min', signalMin);
+    if (dateFrom) params.append('date_from', dateFrom);
+    if (dateTo) params.append('date_to', dateTo);
+    if (sessionId) params.append('session_id', sessionId);
+
+    // Preserve current sort
+    var sortBy = '{{ sort_by }}';
+    var sortOrder = '{{ sort_order }}';
+    if (sortBy !== 'last_seen' || sortOrder !== 'desc') {
+        params.append('sort_by', sortBy);
+        params.append('sort_order', sortOrder);
+    }
+
+    window.location.href = '/history?' + params.toString();
+});
+
+// Allow pressing Enter in filter inputs to apply
+document.querySelectorAll('#freq-min, #freq-max, #signal-min, #date-from, #date-to').forEach(function(input) {
+    input.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            document.getElementById('apply-filters').click();
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Quanshnoop{% endblock %}</title>
+    <link rel="stylesheet" href="{{ request.static_url('quanshnoop:static/css/style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header>
+        <nav class="navbar">
+            <div class="nav-brand">
+                <a href="{{ request.route_url('home') }}">Quanshnoop</a>
+            </div>
+            <ul class="nav-links">
+                <li><a href="{{ request.route_url('spectrum') }}" {% if request.matched_route and request.matched_route.name == 'spectrum' %}class="active"{% endif %}>Spectrum</a></li>
+                <li><a href="{{ request.route_url('history') }}" {% if request.matched_route and request.matched_route.name == 'history' %}class="active"{% endif %}>History</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>Quanshnoop - Spectrum Analyzer for Quansheng UV-K5</p>
+        </div>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

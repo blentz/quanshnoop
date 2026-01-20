@@ -1,0 +1,27 @@
+{% extends "base.jinja2" %}
+
+{% block title %}Quanshnoop - Spectrum Analyzer{% endblock %}
+
+{% block content %}
+<div class="home-hero">
+    <h1>Quanshnoop</h1>
+    <p>Web-based Spectrum Analyzer for Quansheng UV-K5</p>
+
+    <div class="feature-cards">
+        <a href="{{ request.route_url('spectrum') }}" class="feature-card">
+            <h3>Spectrum Analyzer</h3>
+            <p>Real-time spectrum visualization with configurable frequency range and step size.</p>
+        </a>
+
+        <a href="{{ request.route_url('history') }}" class="feature-card">
+            <h3>Activity History</h3>
+            <p>Browse and search detected radio activity with filtering and sorting.</p>
+        </a>
+
+        <a href="{{ request.route_url('spectrum') }}" class="feature-card">
+            <h3>Signal Detection</h3>
+            <p>Automatic detection of active transmissions with threshold-based squelch.</p>
+        </a>
+    </div>
+</div>
+{% endblock %}
